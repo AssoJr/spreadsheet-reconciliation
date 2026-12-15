@@ -7,12 +7,11 @@ Logic verified by simulating the key/match/filter semantics on the
 example table: TX2/TX3 bank-only, TX3/TX4 ledger-only, TX1 vanishes.
 """
 
-ENTRY = """10,000 BANK LINES IN, ONLY THE LIES OUT — both-ways reconciliation, 1 cell (Sheets). Bank ID+amount A2:B, ledger D2:E, paste G2, extend 4→10001:
-=LET(b,A2:B4,l,D2:E4,bk,A2:A4&"|"&B2:B4,lk,D2:D4&"|"&E2:E4,VSTACK(IFERROR(FILTER(HSTACK(b,IF(A2:A4<>"","BANK ONLY","")),ISNA(MATCH(bk,lk,0)),A2:A4<>""),{"","",""}),IFERROR(FILTER(HSTACK(l,IF(D2:D4<>"","LEDGER ONLY","")),ISNA(MATCH(lk,bk,0)),D2:D4<>""),{"","",""})))
+ENTRY = """10,000 BANK LINES IN, ONLY THE LIES OUT — reconciliation both ways, 1 cell (Sheets). Bank A2:B, ledger D2:E, paste G2, extend 4→10001:
+=LET(b,A2:B4,l,D2:E4,bk,MAP(A2:A4,B2:B4,LAMBDA(x,y,x&"|"&y)),lk,MAP(D2:D4,E2:E4,LAMBDA(x,y,x&"|"&y)),VSTACK(IFERROR(FILTER(HSTACK(b,MAP(bk,LAMBDA(x,"BANK ONLY"))),MAP(bk,LAMBDA(x,ISNA(MATCH(x,lk,0)))),A2:A4<>""),{"","",""}),IFERROR(FILTER(HSTACK(l,MAP(lk,LAMBDA(x,"LEDGER ONLY"))),MAP(lk,LAMBDA(x,ISNA(MATCH(x,bk,0)))),D2:D4<>""),{"","",""})))
 EXAMPLE Bank TX1 50, TX2 75, TX3 20 | Ledger TX1 50, TX3 75, TX4 99
 RETURNS TX2 75 BANK ONLY · TX3 20 BANK ONLY · TX3 75 LEDGER ONLY · TX4 99 LEDGER ONLY. Matches vanish; wrong amount=BOTH sides.
-USE month-end: chase disagreeing rows only.
-CHECK amounts numeric, not text ("50.00"≠50); duplicates match—IDs unique; extend both ranges, no headers; blank=agree."""
+USE month-end. CHECK numeric amounts; IDs unique; extend both ranges; blank=agree."""
 
 
 def simulate(bank, ledger):
@@ -27,7 +26,8 @@ def simulate(bank, ledger):
 
 def check(text):
     assert 1 <= len(text) <= 780, len(text)
-    for token in ("ONLY THE LIES OUT", "=LET(", "VSTACK", "BANK ONLY",
+    assert 'A2:A4&"|"' not in text and 'IF(A2:A4<>' not in text
+    for token in ("ONLY THE LIES OUT", "=LET(", "VSTACK", "MAP(", "LAMBDA", "BANK ONLY",
                   "LEDGER ONLY", "EXAMPLE", "RETURNS", "USE ", "CHECK",
                   "TX2 75", "TX4 99"):
         assert token in text, token
